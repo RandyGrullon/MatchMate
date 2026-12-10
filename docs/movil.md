@@ -117,9 +117,9 @@ compila apps de Expo (solo paquetes de Swift): aquí solo firma e instala.
    `Invoke-CommandInDesktopPackage -PackageFamilyName AppleInc.AppleDevices_nzyj5cx40ttqa -AppId App -Command "$((Get-AppxPackage AppleInc.AppleDevices).InstallLocation)\AppleMobileDeviceLauncher.exe"`.
    El modo `mirrored` de WSL no sirve para esto en la red de la oficina: deja a WSL sin red. Con el puente corriendo,
    `idevice_id -l` debe mostrar el iPhone.
-5. **Instalar:** `xtool install --usb MatchMate.ipa` firma e instala. Lo probado: xtool firma y deja el paquete en
-   `~/.cache/xtool/pid-*/dir-staging-*/staging/app.ipa`, y `ideviceinstaller install <ese .ipa>` lo instala por el
-   puente. En el iPhone: Ajustes › General › VPN y gestión de dispositivos › confiar en el desarrollador, y Ajustes ›
+5. **Instalar:** con el puente corriendo, `xtool install --usb MatchMate.ipa` firma e instala en un solo paso (probado con
+   `ios-2`). Para reinstalar el mismo paquete ya firmado, `ideviceinstaller install` con el `app.ipa` que xtool
+   deja en `~/.cache/xtool/pid-*/dir-staging-*/staging/`. En el iPhone: Ajustes › General › VPN y gestión de dispositivos › confiar en el desarrollador, y Ajustes ›
    Privacidad y seguridad › Modo de desarrollador (se reinicia) si lo pide al abrir la app.
 
 Lo que cambia con un Apple ID gratis (`movil/scripts/ios-sideload.mjs` y `movil/plugins/withoutPaidEntitlements.js`,
