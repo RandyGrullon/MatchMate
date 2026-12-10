@@ -66,9 +66,10 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk ../MatchMate.apk
           ls -lh ../MatchMate.apk
 
-      - uses: actions/upload-artifact@v4
+      # Sin zip: el artefacto se baja como MatchMate.apk y se abre directo en el teléfono.
+      - uses: actions/upload-artifact@v7
         with:
-          name: MatchMate-apk
           path: movil/MatchMate.apk
+          archive: false
           retention-days: 7
           if-no-files-found: error

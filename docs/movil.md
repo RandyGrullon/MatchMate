@@ -99,8 +99,11 @@ compila apps de Expo (solo paquetes de Swift): aquí solo firma e instala.
 1. **Secretos del repo** (una vez; Settings › Secrets and variables › Actions): `EXPO_PUBLIC_SUPABASE_URL` y
    `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, los de `movil/.env.local`.
 2. **Armar el `.ipa`:** `git tag ios-1 && git push origin ios-1` (otra etiqueta `ios-…` para otra corrida) o, cuando
-   esté en main, Actions › «iPhone (.ipa)» › Run workflow. Corre `.github/workflows/ios-ipa.yml` (unos 30 minutos de
-   Mac, que cuentan 10 veces). Al terminar, el artefacto `MatchMate-ipa` trae `MatchMate.ipa`.
+   esté en main, Actions › «iPhone (.ipa)» › Run workflow. Corre `.github/workflows/ios-ipa.yml` (la primera tardó 18
+   minutos de Mac, que cuentan 10 veces; guarda node_modules, pods y la caché de C/C++ para las siguientes). Los módulos
+   de Expo se compilan desde el código (los precompilados de expo-camera 58.0.14 no casan con expo-modules-core 58.0.22
+   y la app se cerraba al abrir), y antes de entregar `movil/scripts/ios-simbolos.mjs` revisa que ningún framework pida
+   algo que otro no tiene: si falta, falla el build y no la app. Al terminar, el artefacto es `MatchMate.ipa` (sin zip).
 3. **xtool en la PC** (una vez, por WSL; los pasos de su guía de Linux): una distribución de WSL (Ubuntu), Swift para
    Linux, `sudo apt-get install usbmuxd libimobiledevice-utils ideviceinstaller zip`, el AppImage de xtool y
    `xtool auth login` (con un Apple ID gratis es «Password»). La contraseña y el código los escribe uno en xtool (usa
@@ -128,7 +131,7 @@ sin él con una etiqueta `ios-sin-widget-…` (o la casilla «Sin el widget» de
 
 Android instala un `.apk` sin tienda ni cuenta de desarrollador. `git tag android-1 && git push origin android-1` (o,
 en main, Actions › «Android (.apk)» › Run workflow) corre `.github/workflows/android-apk.yml` en Linux con los mismos
-dos secretos del iPhone. Sale el artefacto `MatchMate-apk` con `MatchMate.apk` (solo arm64, firmado con la llave de
+dos secretos del iPhone. Sale el artefacto `MatchMate.apk`, sin zip (solo arm64, firmado con la llave de
 depuración: para probar, no para la Play Store). Se pasa al teléfono (cable con `adb install MatchMate.apk`, o
 bajándolo en el teléfono) y se abre: Android pide permitir instalar apps de esa fuente. Todo funciona menos el widget
 (expo-widgets 58 no lo hace en Android) y los avisos con la app cerrada (falta el `google-services.json` de FCM).

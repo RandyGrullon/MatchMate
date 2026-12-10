@@ -4,7 +4,8 @@
 #
 # Solo a mano: subir una etiqueta `ios-<algo>` (git tag ios-1 && git push origin ios-1) o, cuando esté en main,
 # Actions › «iPhone (.ipa)» › Run workflow. Un Mac cuenta 10 veces los minutos del plan (repo privado, 2.000 min/mes):
-# una corrida de unos 30 minutos se come unos 300.
+# la primera corrida tardó 18 minutos (unos 180 del plan). Lo guardado entre corridas (node_modules, pods y la caché
+# de compilación de C/C++/Objective-C) acorta las siguientes; lo de Swift se compila siempre.
 #
 # Hacen falta dos secretos del repo (Settings › Secrets and variables › Actions), los mismos de movil/.env.local:
 # EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (públicos en la app, pero no van en el repo).
@@ -40,6 +41,11 @@ jobs:
       # Los módulos de Expo precompilados no casan entre sí (ExpoCamera pedía un símbolo que ExpoModulesCore 58.0.22
       # no tiene y la app se cerraba al abrir): se compilan desde node_modules. React Native sigue precompilado.
       EXPO_USE_PRECOMPILED_MODULES: '0'
+      # Caché de compilación: React Native la pone en los pods con USE_CCACHE=1 (solo C, C++ y Objective-C).
+      USE_CCACHE: '1'
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+      HOMEBREW_NO_AUTO_UPDATE: '1'
       EXPO_PUBLIC_APP_ORIGIN: https://matchmate.grullonb.com
       EXPO_PUBLIC_APP_VERSION: ${{ github.sha }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
@@ -59,7 +65,28 @@ jobs:
             exit 1
           fi
 
-      - run: npm ci
+      # Con el mismo package-lock.json, node_modules se reusa y npm ci no corre.
+      - name: node_modules guardado
+        id: node-modules
+        uses: actions/cache@v6
+        with:
+          path: movil/node_modules
+          key: node-modules-ios-${{ runner.os }}-${{ hashFiles('movil/package-lock.json') }}
+      - if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: ccache
+        run: command -v ccache || brew install ccache
+      - uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-ios-${{ github.run_id }}
+          restore-keys: ccache-ios-
+      - uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('movil/package-lock.json') }}
+          restore-keys: pods-${{ runner.os }}-
 
       - name: Variante para un Apple ID gratis
         # Sin el widget: la casilla de Run workflow o una etiqueta `ios-sin-widget-…`.
@@ -68,13 +95,24 @@ jobs:
       - name: Proyecto de iOS (prebuild y pods)
         run: npx expo prebuild --platform ios --clean
 
+      # Sin dSYM ni índice de Xcode: no sirven para instalarla. El resumen de tiempos dice dónde se va el rato.
       - name: Compilar (sin firmar)
         run: |
           xcodebuild -version
-          set -o pipefail
-          xcodebuild -workspace ios/MatchMate.xcworkspace -scheme MatchMate -configuration Release \
-            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build -quiet \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          ccache -z
+          if ! xcodebuild -workspace ios/MatchMate.xcworkspace -scheme MatchMate -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build -showBuildTimingSummary \
+            DEBUG_INFORMATION_FORMAT=dwarf COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > xcodebuild.log 2>&1; then
+            grep -E "error:|BUILD FAILED" xcodebuild.log | head -60
+            tail -40 xcodebuild.log
+            exit 1
+          fi
+          sed -n '/Build Timing Summary/,$p' xcodebuild.log | head -40
+          ccache -s
+
+      - name: Que no falten símbolos entre los frameworks
+        run: node scripts/ios-simbolos.mjs build/Build/Products/Release-iphoneos/MatchMate.app
 
       # Firma «ad hoc» (sin certificado) con los permisos de cada parte: así xtool sabe qué pedir al firmar con el
       # Apple ID (el app group del widget). xtool la vuelve a firmar entera.
@@ -95,9 +133,10 @@ jobs:
           zip -qry MatchMate.ipa Payload
           ls -lh MatchMate.ipa
 
-      - uses: actions/upload-artifact@v4
+      # Sin zip: el artefacto se baja como MatchMate.ipa.
+      - uses: actions/upload-artifact@v7
         with:
-          name: MatchMate-ipa
           path: movil/MatchMate.ipa
+          archive: false
           retention-days: 7
           if-no-files-found: error
