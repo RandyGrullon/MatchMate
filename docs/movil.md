@@ -101,13 +101,23 @@ compila apps de Expo (solo paquetes de Swift): aquí solo firma e instala.
 2. **Armar el `.ipa`:** `git tag ios-1 && git push origin ios-1` (otra etiqueta `ios-…` para otra corrida) o, cuando
    esté en main, Actions › «iPhone (.ipa)» › Run workflow. Corre `.github/workflows/ios-ipa.yml` (unos 30 minutos de
    Mac, que cuentan 10 veces). Al terminar, el artefacto `MatchMate-ipa` trae `MatchMate.ipa`.
-3. **xtool en la PC** (una vez, por WSL; los pasos de su guía de Linux): una distribución de WSL (Ubuntu),
-   [usbipd-win](https://github.com/dorssel/usbipd-win) para pasarle el iPhone por USB, Swift para Linux,
-   `sudo apt-get install usbmuxd`, el AppImage de xtool y `xtool setup`. `xtool setup` pide el `Xcode.xip` (se baja de
-   developer.apple.com con el Apple ID) y cómo entrar: con un Apple ID gratis es «Password». La contraseña y el código
-   los escribe uno en xtool (usa APIs privadas de Apple: su guía sugiere un Apple ID aparte).
-4. **Instalar:** con el iPhone conectado y desbloqueado, `xtool install MatchMate.ipa`. En el iPhone: Confiar en la
-   PC, Modo de desarrollador si lo pide y Ajustes › General › VPN y gestión de dispositivos › confiar en el desarrollador.
+3. **xtool en la PC** (una vez, por WSL; los pasos de su guía de Linux): una distribución de WSL (Ubuntu), Swift para
+   Linux, `sudo apt-get install usbmuxd libimobiledevice-utils ideviceinstaller zip`, el AppImage de xtool y
+   `xtool auth login` (con un Apple ID gratis es «Password»). La contraseña y el código los escribe uno en xtool (usa
+   APIs privadas de Apple: su guía sugiere un Apple ID aparte).
+4. **El iPhone se queda con Windows.** Pasárselo a WSL con [usbipd-win](https://github.com/dorssel/usbipd-win) sirve
+   para lo pequeño, pero la copia del `.ipa` se corta («AFC Write error 30», «Mux error -8»). Lo que funciona: la app
+   Apple Devices de la Microsoft Store en Windows (el iPhone desbloqueado y «Confiar» en la PC) y, en WSL como root,
+   `python3 movil/scripts/usbmux-puente.py` (con `usbmuxd` apagado: `pkill -x usbmuxd`). El puente abre
+   `/var/run/usbmuxd` y pasa cada conexión al servicio de Apple en `127.0.0.1:27015` con el `node.exe` de Windows. Si ese
+   puerto no escucha recién instalada la app (el servicio arranca al iniciar sesión), en PowerShell:
+   `Invoke-CommandInDesktopPackage -PackageFamilyName AppleInc.AppleDevices_nzyj5cx40ttqa -AppId App -Command "$((Get-AppxPackage AppleInc.AppleDevices).InstallLocation)\AppleMobileDeviceLauncher.exe"`.
+   El modo `mirrored` de WSL no sirve para esto en la red de la oficina: deja a WSL sin red. Con el puente corriendo,
+   `idevice_id -l` debe mostrar el iPhone.
+5. **Instalar:** `xtool install --usb MatchMate.ipa` firma e instala. Lo probado: xtool firma y deja el paquete en
+   `~/.cache/xtool/pid-*/dir-staging-*/staging/app.ipa`, y `ideviceinstaller install <ese .ipa>` lo instala por el
+   puente. En el iPhone: Ajustes › General › VPN y gestión de dispositivos › confiar en el desarrollador, y Ajustes ›
+   Privacidad y seguridad › Modo de desarrollador (se reinicia) si lo pide al abrir la app.
 
 Lo que cambia con un Apple ID gratis (`movil/scripts/ios-sideload.mjs` y `movil/plugins/withoutPaidEntitlements.js`,
 solo en esa corrida): sin «Iniciar sesión con Apple», sin avisos con la app cerrada y los links de
