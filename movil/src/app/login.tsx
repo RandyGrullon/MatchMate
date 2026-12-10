@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Eye, EyeOff, MailCheck, X } from 'lucide-react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { authErrorMessage, isEmailNotConfirmed, login, loginWithGoogle, MIN_PASSWORD, rememberAdultForGoogle, resendConfirmation, resetPassword, signUp } from '@mm/lib/auth';
+import { authErrorMessage, isEmailNotConfirmed, login, loginWithGoogle, MIN_PASSWORD, rememberAdultForGoogle, resendConfirmation, resetPassword, signUp, useAuth } from '@mm/lib/auth';
 import { rememberLegalForGoogle } from '@mm/lib/legal';
 import { appleAvailable, signInWithApple } from '@/platform/backend';
 import { LogoLockup } from '@/components/Logo';
@@ -98,6 +98,15 @@ export default function LoginScreen() {
   useEffect(() => {
     void appleAvailable().then(setApple);
   }, []);
+  // Con la sesión abierta (entró con el correo, con Google o con Apple, o ya la tenía) se cierra y vuelve a donde iba,
+  // como la web (src/pages/LoginPage.tsx): Google y Apple vuelven a esta pantalla y no navegan solos. Una sola vez.
+  const { user, loading } = useAuth();
+  const closed = useRef(false);
+  useEffect(() => {
+    if (!user || loading || busy || social || closed.current) return;
+    closed.current = true;
+    router.dismissTo(next as never);
+  }, [user, loading, busy, social, next]);
   // Regla 4.8 de Apple: en iPhone, Google solo junto a «Iniciar sesión con Apple».
   const googleShown = Platform.OS !== 'ios' || apple;
 
@@ -131,10 +140,8 @@ export default function LoginScreen() {
       } else if (signingUp) {
         const { needsConfirm } = await signUp(name.trim(), email, password, adult, undefined, terms, null);
         if (needsConfirm) setSent('confirmar');
-        else router.dismissTo(next as never);
       } else {
         await login(email, password);
-        router.dismissTo(next as never);
       }
     } catch (e) {
       setError(authErrorMessage(e));
