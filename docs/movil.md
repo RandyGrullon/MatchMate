@@ -114,6 +114,15 @@ solo en esa corrida): sin «Iniciar sesión con Apple», sin avisos con la app c
 matchmate.grullonb.com abren Safari. El widget se queda con su app group; si el Apple ID no lo deja firmar, se arma
 sin él con una etiqueta `ios-sin-widget-…` (o la casilla «Sin el widget» de Run workflow). Apple hace que una app firmada así dure 7 días: después hay que volver a instalarla.
 
+## Instalar en Android sin cuenta
+
+Android instala un `.apk` sin tienda ni cuenta de desarrollador. `git tag android-1 && git push origin android-1` (o,
+en main, Actions › «Android (.apk)» › Run workflow) corre `.github/workflows/android-apk.yml` en Linux con los mismos
+dos secretos del iPhone. Sale el artefacto `MatchMate-apk` con `MatchMate.apk` (solo arm64, firmado con la llave de
+depuración: para probar, no para la Play Store). Se pasa al teléfono (cable con `adb install MatchMate.apk`, o
+bajándolo en el teléfono) y se abre: Android pide permitir instalar apps de esa fuente. Todo funciona menos el widget
+(expo-widgets 58 no lo hace en Android) y los avisos con la app cerrada (falta el `google-services.json` de FCM).
+
 ## Publicar (cuando esté la cuenta de Apple)
 
 Identificadores: `com.grullonb.matchmate` (iOS y Android), esquema `matchmate://`, links universales de

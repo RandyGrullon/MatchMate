@@ -1,0 +1,74 @@
+# El .apk de la app del teléfono para instalarlo directo en un Android (docs/movil.md › Instalar en Android sin cuenta).
+# Sin cuenta de Expo ni de Google Play: Android instala un .apk sin tienda. Va firmado con la llave de depuración del
+# proyecto (la del template de Expo), así que es para probar, no para la Play Store.
+#
+# Solo a mano: subir una etiqueta `android-<algo>` (git tag android-1 && git push origin android-1) o, cuando esté en main,
+# Actions › «Android (.apk)» › Run workflow. Corre en Linux (los minutos cuentan normal).
+#
+# Usa los mismos secretos que el del iPhone: EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
+name: Android (.apk)
+
+on:
+  push:
+    tags: ['android-*']
+  workflow_dispatch:
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Armar el .apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: movil
+    env:
+      EXPO_NO_TELEMETRY: 1
+      EXPO_PUBLIC_APP_ORIGIN: https://matchmate.grullonb.com
+      EXPO_PUBLIC_APP_VERSION: ${{ github.sha }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: movil/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Los secretos de Supabase están puestos
+        run: |
+          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Faltan los secretos EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Proyecto de Android (prebuild)
+        run: npx expo prebuild --platform android --clean
+
+      # Solo arm64 (los teléfonos de hoy): compila la cuarta parte y el .apk sale más chico.
+      - name: Compilar el .apk
+        working-directory: movil/android
+        run: |
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+          cp app/build/outputs/apk/release/app-release.apk ../MatchMate.apk
+          ls -lh ../MatchMate.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MatchMate-apk
+          path: movil/MatchMate.apk
+          retention-days: 7
+          if-no-files-found: error
