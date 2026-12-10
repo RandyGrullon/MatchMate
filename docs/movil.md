@@ -97,7 +97,8 @@ Sin Mac, sin cuenta de Expo y sin la cuenta de desarrollador de Apple: un Mac de
 compila apps de Expo (solo paquetes de Swift): aquí solo firma e instala.
 
 1. **Secretos del repo** (una vez; Settings › Secrets and variables › Actions): `EXPO_PUBLIC_SUPABASE_URL` y
-   `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, los de `movil/.env.local`.
+   `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, los de `movil/.env.local`. Y en **Supabase › Authentication › URL
+   Configuration › Redirect URLs**, `matchmate://auth` (ya está): sin eso, Google vuelve a la web y no a la app.
 2. **Armar el `.ipa`:** `git tag ios-1 && git push origin ios-1` (otra etiqueta `ios-…` para otra corrida) o, cuando
    esté en main, Actions › «iPhone (.ipa)» › Run workflow. Corre `.github/workflows/ios-ipa.yml` (la primera tardó 18
    minutos de Mac, que cuentan 10 veces; guarda node_modules, pods y la caché de C/C++ para las siguientes). Los módulos
