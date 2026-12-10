@@ -37,6 +37,9 @@ jobs:
         working-directory: movil
     env:
       EXPO_NO_TELEMETRY: 1
+      # Los módulos de Expo precompilados no casan entre sí (ExpoCamera pedía un símbolo que ExpoModulesCore 58.0.22
+      # no tiene y la app se cerraba al abrir): se compilan desde node_modules. React Native sigue precompilado.
+      EXPO_USE_PRECOMPILED_MODULES: '0'
       EXPO_PUBLIC_APP_ORIGIN: https://matchmate.grullonb.com
       EXPO_PUBLIC_APP_VERSION: ${{ github.sha }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
