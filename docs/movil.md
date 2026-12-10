@@ -90,6 +90,30 @@ cuenta de prueba con canchas de ejemplo que contesta las RPC de las empresas. Ah
 canchas con fotos, se cambia de modo y se busca en Dónde jugar; el mismo `/dev/empresa` la aprueba o la rechaza (lo
 del superadmin) y la apaga.
 
+## Instalar en el iPhone sin cuenta de pago
+
+Sin Mac, sin cuenta de Expo y sin la cuenta de desarrollador de Apple: un Mac de GitHub arma el `.ipa` y
+[xtool](https://github.com/xtool-org/xtool) lo firma en la PC con un Apple ID gratis y lo instala por USB. xtool no
+compila apps de Expo (solo paquetes de Swift): aquí solo firma e instala.
+
+1. **Secretos del repo** (una vez; Settings › Secrets and variables › Actions): `EXPO_PUBLIC_SUPABASE_URL` y
+   `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, los de `movil/.env.local`.
+2. **Armar el `.ipa`:** `git tag ios-1 && git push origin ios-1` (otra etiqueta `ios-…` para otra corrida) o, cuando
+   esté en main, Actions › «iPhone (.ipa)» › Run workflow. Corre `.github/workflows/ios-ipa.yml` (unos 30 minutos de
+   Mac, que cuentan 10 veces). Al terminar, el artefacto `MatchMate-ipa` trae `MatchMate.ipa`.
+3. **xtool en la PC** (una vez, por WSL; los pasos de su guía de Linux): una distribución de WSL (Ubuntu),
+   [usbipd-win](https://github.com/dorssel/usbipd-win) para pasarle el iPhone por USB, Swift para Linux,
+   `sudo apt-get install usbmuxd`, el AppImage de xtool y `xtool setup`. `xtool setup` pide el `Xcode.xip` (se baja de
+   developer.apple.com con el Apple ID) y cómo entrar: con un Apple ID gratis es «Password». La contraseña y el código
+   los escribe uno en xtool (usa APIs privadas de Apple: su guía sugiere un Apple ID aparte).
+4. **Instalar:** con el iPhone conectado y desbloqueado, `xtool install MatchMate.ipa`. En el iPhone: Confiar en la
+   PC, Modo de desarrollador si lo pide y Ajustes › General › VPN y gestión de dispositivos › confiar en el desarrollador.
+
+Lo que cambia con un Apple ID gratis (`movil/scripts/ios-sideload.mjs` y `movil/plugins/withoutPaidEntitlements.js`,
+solo en esa corrida): sin «Iniciar sesión con Apple», sin avisos con la app cerrada y los links de
+matchmate.grullonb.com abren Safari. El widget se queda con su app group; si el Apple ID no lo deja firmar, se arma
+sin él con una etiqueta `ios-sin-widget-…` (o la casilla «Sin el widget» de Run workflow). Apple hace que una app firmada así dure 7 días: después hay que volver a instalarla.
+
 ## Publicar (cuando esté la cuenta de Apple)
 
 Identificadores: `com.grullonb.matchmate` (iOS y Android), esquema `matchmate://`, links universales de

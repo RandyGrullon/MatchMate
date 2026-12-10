@@ -1,0 +1,100 @@
+# El .ipa de la app del teléfono para instalarla en un iPhone con un Apple ID gratis (xtool; docs/movil.md › Instalar en
+# el iPhone sin cuenta de pago). Sin cuenta de Expo ni de desarrollador: un Mac de GitHub arma la app y xtool la firma
+# en la PC con el Apple ID y la instala por USB.
+#
+# Solo a mano: subir una etiqueta `ios-<algo>` (git tag ios-1 && git push origin ios-1) o, cuando esté en main,
+# Actions › «iPhone (.ipa)» › Run workflow. Un Mac cuenta 10 veces los minutos del plan (repo privado, 2.000 min/mes):
+# una corrida de unos 30 minutos se come unos 300.
+#
+# Hacen falta dos secretos del repo (Settings › Secrets and variables › Actions), los mismos de movil/.env.local:
+# EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (públicos en la app, pero no van en el repo).
+name: iPhone (.ipa)
+
+on:
+  push:
+    tags: ['ios-*']
+  workflow_dispatch:
+    inputs:
+      sin_widget:
+        description: 'Sin el widget (si el Apple ID no deja firmar su app group)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ios-ipa
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    name: Armar el .ipa
+    runs-on: macos-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: movil
+    env:
+      EXPO_NO_TELEMETRY: 1
+      EXPO_PUBLIC_APP_ORIGIN: https://matchmate.grullonb.com
+      EXPO_PUBLIC_APP_VERSION: ${{ github.sha }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: movil/package-lock.json
+
+      - name: Los secretos de Supabase están puestos
+        run: |
+          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Faltan los secretos EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (ver arriba)."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Variante para un Apple ID gratis
+        # Sin el widget: la casilla de Run workflow o una etiqueta `ios-sin-widget-…`.
+        run: node scripts/ios-sideload.mjs ${{ (inputs.sin_widget || startsWith(github.ref_name, 'ios-sin-widget')) && '--sin-widget' || '' }}
+
+      - name: Proyecto de iOS (prebuild y pods)
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Compilar (sin firmar)
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -workspace ios/MatchMate.xcworkspace -scheme MatchMate -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build -quiet \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+      # Firma «ad hoc» (sin certificado) con los permisos de cada parte: así xtool sabe qué pedir al firmar con el
+      # Apple ID (el app group del widget). xtool la vuelve a firmar entera.
+      - name: Firma ad hoc y el .ipa
+        run: |
+          APP=build/Build/Products/Release-iphoneos/MatchMate.app
+          rm -rf Payload MatchMate.ipa && mkdir Payload && cp -R "$APP" Payload/
+          for f in Payload/MatchMate.app/Frameworks/*; do [ -e "$f" ] && codesign --force --sign - "$f"; done
+          for ext in Payload/MatchMate.app/PlugIns/*.appex; do
+            [ -e "$ext" ] || continue
+            name=$(basename "$ext" .appex)
+            ent=$(find ios -name '*.entitlements' -path "*${name}*" | head -1)
+            echo "$name → ${ent:-sin permisos}"
+            codesign --force --sign - ${ent:+--entitlements "$ent"} "$ext"
+          done
+          codesign --force --sign - --entitlements ios/MatchMate/MatchMate.entitlements Payload/MatchMate.app
+          codesign -d --entitlements - Payload/MatchMate.app
+          zip -qry MatchMate.ipa Payload
+          ls -lh MatchMate.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MatchMate-ipa
+          path: movil/MatchMate.ipa
+          retention-days: 7
+          if-no-files-found: error
